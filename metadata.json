@@ -1,0 +1,6 @@
+{
+  "name": "ARTIFY - Premium Digital Art Marketplace",
+  "description": "Discover, collect, and support visionary digital creators shaping the future of digital art.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
