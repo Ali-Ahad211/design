@@ -1,26 +1,22 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Search, X, ArrowUpRight, CheckCircle2 } from 'lucide-react';
-import { Artwork, Artist } from '../types';
+import { Product } from '../types';
+import { Search, X, ArrowRight, CornerDownLeft } from 'lucide-react';
 
 interface SearchModalProps {
   isOpen: boolean;
-  artworks: Artwork[];
-  artists: Artist[];
   onClose: () => void;
-  onSelectArtwork: (artwork: Artwork) => void;
-  onSelectArtist: (artist: Artist) => void;
+  products: Product[];
+  onSelectProduct: (product: Product) => void;
 }
 
 export const SearchModal: React.FC<SearchModalProps> = ({
   isOpen,
-  artworks,
-  artists,
   onClose,
-  onSelectArtwork,
-  onSelectArtist,
+  products,
+  onSelectProduct,
 }) => {
   const [query, setQuery] = useState('');
-  const inputRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (isOpen) {
@@ -32,151 +28,117 @@ export const SearchModal: React.FC<SearchModalProps> = ({
 
   if (!isOpen) return null;
 
-  const filteredArtworks = query.trim() === ''
-    ? artworks.slice(0, 3)
-    : artworks.filter(
-        (a) =>
-          a.title.toLowerCase().includes(query.toLowerCase()) ||
-          a.category.toLowerCase().includes(query.toLowerCase()) ||
-          a.artist.toLowerCase().includes(query.toLowerCase())
-      );
-
-  const filteredArtists = query.trim() === ''
-    ? artists.slice(0, 2)
-    : artists.filter(
-        (art) =>
-          art.name.toLowerCase().includes(query.toLowerCase()) ||
-          art.handle.toLowerCase().includes(query.toLowerCase()) ||
-          art.bio.toLowerCase().includes(query.toLowerCase())
+  const filteredProducts = query.trim() === ''
+    ? products.slice(0, 4)
+    : products.filter(
+        (p) =>
+          p.name.toLowerCase().includes(query.toLowerCase()) ||
+          p.category.toLowerCase().includes(query.toLowerCase()) ||
+          p.description.toLowerCase().includes(query.toLowerCase()) ||
+          p.specs.silhouette.toLowerCase().includes(query.toLowerCase())
       );
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center pt-20 p-4 bg-black/70 backdrop-blur-md">
-      <div 
-        className="relative w-full max-w-2xl bg-[#F8F5F1] rounded-3xl shadow-2xl border border-[#E7E2DA] overflow-hidden my-auto"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <div className="fixed inset-0 z-50 overflow-hidden flex items-start justify-center pt-20 px-4 animate-in fade-in duration-200">
+      {/* Backdrop */}
+      <div
+        onClick={onClose}
+        className="absolute inset-0 bg-black/85 backdrop-blur-md"
+      />
+
+      {/* Modal Dialog */}
+      <div className="relative w-full max-w-2xl bg-[#121214] border border-white/20 shadow-2xl overflow-hidden text-white">
         {/* Search Input Bar */}
-        <div className="p-4 sm:p-6 border-b border-[#E7E2DA] flex items-center gap-3">
-          <Search className="w-5 h-5 text-stone-500" />
+        <div className="p-4 sm:p-6 border-b border-white/10 flex items-center gap-3">
+          <Search className="w-5 h-5 text-white/50" />
           <input
             ref={inputRef}
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search artworks, creators, categories (e.g. 'Greek', 'Luna', '3D')..."
-            className="w-full bg-transparent text-base font-medium text-[#121212] placeholder-stone-400 focus:outline-none"
+            placeholder="SEARCH COLLECTION, HOODIE, PUFFER, SILHOUETTES..."
+            className="w-full bg-transparent text-white placeholder-white/30 text-sm font-mono uppercase focus:outline-none"
           />
           {query && (
             <button
               onClick={() => setQuery('')}
-              className="text-xs font-mono text-stone-500 hover:text-black cursor-pointer px-2 py-1"
+              className="p-1 text-white/40 hover:text-white"
             >
-              Clear
+              <X className="w-4 h-4" />
             </button>
           )}
           <button
             onClick={onClose}
-            className="w-8 h-8 rounded-full bg-[#EFEAE2] flex items-center justify-center text-[#121212] hover:bg-[#121212] hover:text-white transition-colors cursor-pointer"
+            className="p-1.5 px-2 bg-white/5 hover:bg-white/15 text-white/60 text-[10px] font-mono border border-white/10 uppercase"
           >
-            <X className="w-4 h-4" />
+            ESC
           </button>
         </div>
 
-        {/* Results Area */}
-        <div className="max-h-[60vh] overflow-y-auto p-6 space-y-6">
-          {/* Artists section */}
-          {filteredArtists.length > 0 && (
-            <div>
-              <span className="text-[11px] font-mono uppercase tracking-wider text-[#71717A] block mb-3">
-                Creators ({filteredArtists.length})
-              </span>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {filteredArtists.map((artist) => (
-                  <div
-                    key={artist.id}
-                    onClick={() => {
-                      onClose();
-                      onSelectArtist(artist);
-                    }}
-                    className="p-3 bg-white rounded-2xl border border-[#E7E2DA] hover:border-[#121212] transition-all flex items-center justify-between cursor-pointer group shadow-sm hover:shadow"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <img
-                        src={artist.avatar}
-                        alt={artist.name}
-                        className="w-10 h-10 rounded-full object-cover shrink-0 border border-stone-200"
-                      />
-                      <div className="min-w-0">
-                        <p className="font-display font-bold text-sm text-[#121212] truncate flex items-center gap-1">
-                          {artist.name}
-                          {artist.verified && <CheckCircle2 className="w-3.5 h-3.5 text-[#121212]" />}
-                        </p>
-                        <p className="text-xs font-mono text-[#71717A] truncate">{artist.itemsCount}</p>
-                      </div>
-                    </div>
-                    <ArrowUpRight className="w-4 h-4 text-stone-400 group-hover:text-black transition-colors shrink-0" />
-                  </div>
-                ))}
-              </div>
+        {/* Quick Suggestion Pills */}
+        <div className="p-4 bg-black/40 border-b border-white/5 flex items-center gap-2 overflow-x-auto text-[10px] font-mono text-white/60">
+          <span className="text-white/40 uppercase whitespace-nowrap">POPULAR:</span>
+          {['ARCH-01 HOODIE', 'TITAN PUFFER', 'TACTICAL TRENCH', '620 GSM'].map((tag) => (
+            <button
+              key={tag}
+              onClick={() => setQuery(tag)}
+              className="px-2.5 py-1 bg-white/[0.05] hover:bg-white/20 text-white rounded-xs border border-white/10 whitespace-nowrap transition-colors cursor-pointer"
+            >
+              {tag}
+            </button>
+          ))}
+        </div>
+
+        {/* Results List */}
+        <div className="max-h-[55vh] overflow-y-auto p-4 sm:p-6 space-y-3">
+          <div className="flex justify-between text-[10px] font-mono text-white/40 uppercase pb-2">
+            <span>RESULTS ({filteredProducts.length})</span>
+            <span>PRESS ENTER TO SELECT</span>
+          </div>
+
+          {filteredProducts.length === 0 ? (
+            <div className="py-12 text-center text-xs font-mono text-white/40">
+              NO MATCHING ARMOR PIECES FOUND FOR "{query}".
             </div>
-          )}
-
-          {/* Artworks Section */}
-          <div>
-            <span className="text-[11px] font-mono uppercase tracking-wider text-[#71717A] block mb-3">
-              Artworks ({filteredArtworks.length})
-            </span>
-            <div className="space-y-2.5">
-              {filteredArtworks.map((art) => (
-                <div
-                  key={art.id}
-                  onClick={() => {
-                    onClose();
-                    onSelectArtwork(art);
-                  }}
-                  className="p-3 bg-white rounded-2xl border border-[#E7E2DA] hover:border-[#121212] transition-all flex items-center justify-between cursor-pointer group shadow-sm hover:shadow"
-                >
-                  <div className="flex items-center gap-3.5 min-w-0">
+          ) : (
+            filteredProducts.map((product) => (
+              <div
+                key={product.id}
+                onClick={() => {
+                  onSelectProduct(product);
+                  onClose();
+                }}
+                className="group flex items-center justify-between p-3 bg-white/[0.02] hover:bg-white/[0.08] border border-white/5 hover:border-white/20 transition-all cursor-pointer"
+              >
+                <div className="flex items-center gap-4">
+                  <div className="w-12 h-16 bg-black border border-white/10 overflow-hidden shrink-0">
                     <img
-                      src={art.image}
-                      alt={art.title}
-                      className="w-12 h-12 rounded-xl object-cover shrink-0"
+                      src={product.images.primary}
+                      alt={product.name}
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-cover grayscale group-hover:scale-105 transition-transform"
                     />
-                    <div className="min-w-0">
-                      <p className="font-display font-bold text-sm text-[#121212] truncate group-hover:text-black">
-                        {art.title}
-                      </p>
-                      <p className="text-xs text-[#71717A] truncate">
-                        By <span className="font-medium text-[#121212]">{art.artist}</span> · {art.category}
-                      </p>
-                    </div>
                   </div>
-
-                  <div className="text-right shrink-0">
-                    <span className="font-display font-bold text-sm text-[#121212] tabular-nums block">
-                      {art.priceEth} ETH
+                  <div className="space-y-1">
+                    <span className="text-[9px] font-mono text-white/50 uppercase block">
+                      {product.category} · {product.specs.fabricWeight}
                     </span>
-                    <span className="text-[10px] text-stone-400 font-mono">
-                      {art.likes} likes
+                    <h4 className="font-display font-bold text-sm text-white group-hover:text-white">
+                      {product.name}
+                    </h4>
+                    <span className="text-xs font-mono text-white/80 font-bold tabular-nums">
+                      ${product.price} USD
                     </span>
                   </div>
                 </div>
-              ))}
-            </div>
-          </div>
 
-          {filteredArtworks.length === 0 && filteredArtists.length === 0 && (
-            <div className="text-center py-12 text-[#71717A]">
-              <p className="font-display font-bold text-base text-[#121212]">No results for "{query}"</p>
-              <p className="text-xs mt-1">Try searching for styles like Abstract, 3D Art, or artists like Aris Nova.</p>
-            </div>
+                <div className="flex items-center gap-2 text-xs font-mono text-white/40 group-hover:text-white transition-colors">
+                  <span className="hidden sm:inline">VIEW ARMOR</span>
+                  <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                </div>
+              </div>
+            ))
           )}
-        </div>
-
-        {/* Footer tip */}
-        <div className="p-3 bg-[#EFEAE2] border-t border-[#E7E2DA] text-center text-[11px] text-[#71717A] font-mono">
-          Press ESC to exit search
         </div>
       </div>
     </div>

@@ -1,6 +1,6 @@
 {
-  "name": "ARTIFY - Premium Digital Art Marketplace",
-  "description": "Discover, collect, and support visionary digital creators shaping the future of digital art.",
+  "name": "UNBORDERED — Luxury 3D Streetwear",
+  "description": "Award-winning luxury streetwear fashion brand featuring interactive 3D apparel, sculptural silhouettes, and cinematic editorial winter collections.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

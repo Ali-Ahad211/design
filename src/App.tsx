@@ -1,42 +1,58 @@
 import React, { useState, useEffect } from 'react';
 import { Navbar } from './components/Navbar';
 import { HeroSection } from './components/HeroSection';
-import { FeaturedArtistsSection } from './components/FeaturedArtistsSection';
-import { TrendingCollectionsSection } from './components/TrendingCollectionsSection';
-import { CommunityBanner } from './components/CommunityBanner';
-import { TrendingItemsSection } from './components/TrendingItemsSection';
+import { BrandManifestoSection } from './components/BrandManifestoSection';
+import { FeaturedCollectionSection } from './components/FeaturedCollectionSection';
+import { Product3DShowcaseSection } from './components/Product3DShowcaseSection';
+import { LookbookSection } from './components/LookbookSection';
+import { BrandStorySection } from './components/BrandStorySection';
+import { CraftsmanshipSection } from './components/CraftsmanshipSection';
+import { NewArrivalsSection } from './components/NewArrivalsSection';
+import { BrandExperienceSection } from './components/BrandExperienceSection';
+import { NewsletterSection } from './components/NewsletterSection';
 import { Footer } from './components/Footer';
-import { ArtworkDetailModal } from './components/ArtworkDetailModal';
-import { ArtistDetailModal } from './components/ArtistDetailModal';
-import { WalletModal } from './components/WalletModal';
+import { CartDrawer } from './components/CartDrawer';
+import { WishlistDrawer } from './components/WishlistDrawer';
 import { SearchModal } from './components/SearchModal';
-import { CommunityJoinModal } from './components/CommunityJoinModal';
+import { ProductQuickViewModal } from './components/ProductQuickViewModal';
+import { AccountModal } from './components/AccountModal';
+import { CustomCursor } from './components/CustomCursor';
+import { LoadingScreen } from './components/LoadingScreen';
 import { ToastContainer } from './components/ToastContainer';
-import { INITIAL_ARTWORKS, FEATURED_ARTISTS, TRENDING_COLLECTIONS } from './data/artworksData';
-import { Artwork, Artist, WalletState, ToastMessage } from './types';
+import { PRODUCTS } from './data/streetwearData';
+import { Product, CartItem, ToastMessage } from './types';
 
 export default function App() {
-  const [artworks, setArtworks] = useState<Artwork[]>(INITIAL_ARTWORKS);
-  const [artists] = useState<Artist[]>(FEATURED_ARTISTS);
-  const [collections] = useState(TRENDING_COLLECTIONS);
-  const [selectedCategory, setSelectedCategory] = useState<string>('All');
-  
-  // Modals
-  const [selectedArtwork, setSelectedArtwork] = useState<Artwork | null>(null);
-  const [selectedArtist, setSelectedArtist] = useState<Artist | null>(null);
-  const [isWalletModalOpen, setIsWalletModalOpen] = useState(false);
-  const [isSearchModalOpen, setIsSearchModalOpen] = useState(false);
-  const [isJoinModalOpen, setIsJoinModalOpen] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
 
-  // Wallet State
-  const [wallet, setWallet] = useState<WalletState>({
-    isConnected: false,
-    address: '',
-    balanceEth: 0,
-    provider: null,
+  // Cart State (Persisted in localStorage)
+  const [cartItems, setCartItems] = useState<CartItem[]>(() => {
+    try {
+      const saved = localStorage.getItem('unbordered_cart');
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
   });
 
-  // Toasts
+  // Wishlist State (Persisted in localStorage)
+  const [wishlist, setWishlist] = useState<Product[]>(() => {
+    try {
+      const saved = localStorage.getItem('unbordered_wishlist');
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  // Modals & Drawers
+  const [isCartOpen, setIsCartOpen] = useState(false);
+  const [isWishlistOpen, setIsWishlistOpen] = useState(false);
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [isAccountOpen, setIsAccountOpen] = useState(false);
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+
+  // Toast System
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
   const addToast = (type: 'success' | 'info' | 'error', title: string, message?: string) => {
@@ -44,26 +60,35 @@ export default function App() {
     setToasts((prev) => [...prev, { id, type, title, message }]);
     setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 4500);
+    }, 4000);
   };
 
   const removeToast = (id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   };
 
-  // Keyboard shortcut for Search (⌘K / Ctrl+K)
+  // Sync state to localStorage
+  useEffect(() => {
+    localStorage.setItem('unbordered_cart', JSON.stringify(cartItems));
+  }, [cartItems]);
+
+  useEffect(() => {
+    localStorage.setItem('unbordered_wishlist', JSON.stringify(wishlist));
+  }, [wishlist]);
+
+  // Global Keyboard Shortcuts (⌘K for Search, ESC to dismiss modals)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
         e.preventDefault();
-        setIsSearchModalOpen((prev) => !prev);
+        setIsSearchOpen((prev) => !prev);
       }
       if (e.key === 'Escape') {
-        setIsSearchModalOpen(false);
-        setSelectedArtwork(null);
-        setSelectedArtist(null);
-        setIsWalletModalOpen(false);
-        setIsJoinModalOpen(false);
+        setIsCartOpen(false);
+        setIsWishlistOpen(false);
+        setIsSearchOpen(false);
+        setIsAccountOpen(false);
+        setSelectedProduct(null);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -71,226 +96,216 @@ export default function App() {
   }, []);
 
   // Handlers
-  const handleToggleLike = (artworkId: string, e?: React.MouseEvent) => {
-    if (e) e.stopPropagation();
-    setArtworks((prev) =>
-      prev.map((art) => {
-        if (art.id === artworkId) {
-          const nextLiked = !art.isLiked;
-          const nextLikes = nextLiked ? art.likes + 1 : art.likes - 1;
-          addToast(
-            'success',
-            nextLiked ? 'Added to favorites' : 'Removed from favorites',
-            art.title
-          );
-          return { ...art, isLiked: nextLiked, likes: nextLikes };
-        }
-        return art;
-      })
-    );
+  const handleAddToCart = (
+    product: Product,
+    colorHex?: string,
+    colorName?: string,
+    size: string = 'M',
+    quantity: number = 1
+  ) => {
+    const colorObj = colorHex && colorName
+      ? { name: colorName, hex: colorHex, code: 'CUSTOM' }
+      : product.colors[0];
 
-    // Keep active selected artwork modal synced if open
-    if (selectedArtwork && selectedArtwork.id === artworkId) {
-      setSelectedArtwork((prev) =>
-        prev
-          ? {
-              ...prev,
-              isLiked: !prev.isLiked,
-              likes: !prev.isLiked ? prev.likes + 1 : prev.likes - 1,
-            }
-          : null
-      );
-    }
-  };
+    const uniqueId = `${product.id}-${colorObj.hex}-${size}`;
 
-  const handleConnectWallet = (provider: 'MetaMask' | 'Coinbase' | 'Phantom' | 'WalletConnect') => {
-    const randomHex = Array.from({ length: 4 }, () =>
-      Math.floor(Math.random() * 65536)
-        .toString(16)
-        .padStart(4, '0')
-    ).join('');
-    const newAddress = `0x71C9${randomHex}8E10`;
-    setWallet({
-      isConnected: true,
-      address: newAddress,
-      balanceEth: 5.48,
-      provider,
-    });
-    addToast('success', 'Wallet Connected', `Linked to ${provider} · 5.48 ETH available`);
-  };
-
-  const handleDisconnectWallet = () => {
-    setWallet({
-      isConnected: false,
-      address: '',
-      balanceEth: 0,
-      provider: null,
-    });
-    addToast('info', 'Wallet Disconnected', 'You can reconnect anytime');
-  };
-
-  const handlePlaceBid = (artworkId: string, bidAmountEth: number) => {
-    setArtworks((prev) =>
-      prev.map((art) => {
-        if (art.id === artworkId) {
-          return {
-            ...art,
-            highestBidEth: bidAmountEth,
-            bidsCount: art.bidsCount + 1,
-          };
-        }
-        return art;
-      })
-    );
-
-    if (wallet.isConnected) {
-      setWallet((prev) => ({
+    setCartItems((prev) => {
+      const existing = prev.find((item) => item.id === uniqueId);
+      if (existing) {
+        return prev.map((item) =>
+          item.id === uniqueId ? { ...item, quantity: item.quantity + quantity } : item
+        );
+      }
+      return [
         ...prev,
-        balanceEth: Math.max(0, prev.balanceEth - 0.02), // small gas fee deduction
-      }));
-    }
+        {
+          id: uniqueId,
+          product,
+          selectedColor: colorObj,
+          selectedSize: size,
+          quantity,
+        },
+      ];
+    });
 
     addToast(
       'success',
-      'Bid Placed Successfully',
-      `${bidAmountEth} ETH bid confirmed on smart contract`
+      'Added to Shopping Bag',
+      `${product.name} (${colorObj.name} · Size ${size}) reserved.`
     );
   };
 
-  const handleQuickBid = (artwork: Artwork, e: React.MouseEvent) => {
-    e.stopPropagation();
-    setSelectedArtwork(artwork);
+  const handleUpdateCartQuantity = (id: string, delta: number) => {
+    setCartItems((prev) =>
+      prev
+        .map((item) => {
+          if (item.id === id) {
+            const nextQty = item.quantity + delta;
+            return nextQty > 0 ? { ...item, quantity: nextQty } : null;
+          }
+          return item;
+        })
+        .filter(Boolean) as CartItem[]
+    );
   };
 
-  const handleSelectCollection = (catName: string) => {
-    setSelectedCategory(catName);
-    const element = document.getElementById('explore');
-    if (element) {
-      element.scrollIntoView({ behavior: 'smooth' });
-    }
+  const handleRemoveFromCart = (id: string) => {
+    setCartItems((prev) => prev.filter((item) => item.id !== id));
+    addToast('info', 'Item Removed', 'Piece removed from shopping bag.');
   };
 
-  const handleBrowseAllCollections = () => {
-    setSelectedCategory('All');
-    const element = document.getElementById('explore');
-    if (element) {
-      element.scrollIntoView({ behavior: 'smooth' });
+  const handleToggleWishlist = (product: Product) => {
+    const exists = wishlist.some((p) => p.id === product.id);
+    if (exists) {
+      setWishlist((prev) => prev.filter((p) => p.id !== product.id));
+      addToast('info', 'Removed from Wishlist', product.name);
+    } else {
+      setWishlist((prev) => [...prev, product]);
+      addToast('success', 'Saved to Wishlist', product.name);
     }
   };
 
   const handleNavigate = (sectionId: string) => {
-    if (sectionId === 'about') {
-      const el = document.querySelector('footer');
-      el?.scrollIntoView({ behavior: 'smooth' });
-      return;
-    }
-    const element = document.getElementById(sectionId);
-    if (element) {
-      element.scrollIntoView({ behavior: 'smooth' });
+    const el = document.getElementById(sectionId);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth' });
     }
   };
 
-  const handleJoinSuccess = (name: string, role: string) => {
-    addToast('success', `Welcome to ARTIFY, ${name}!`, `Registered as ${role}. Exclusive drop invitations sent.`);
+  const handleQuickViewOutfit = (title: string) => {
+    const found = PRODUCTS.find((p) => p.name.includes(title) || title.includes(p.name));
+    if (found) {
+      setSelectedProduct(found);
+    } else {
+      setSelectedProduct(PRODUCTS[0]);
+    }
   };
 
-  const handleNewsletterSubscribe = (email: string) => {
-    addToast('success', 'Subscribed to ARTIFY Weekly', `Catalog updates will be sent to ${email}`);
-  };
+  const totalCartCount = cartItems.reduce((acc, item) => acc + item.quantity, 0);
+  const wishlistIds = wishlist.map((p) => p.id);
 
   return (
-    <div className="min-h-screen bg-[#F8F5F1] text-[#121212] flex flex-col font-sans selection:bg-[#D8FF54] selection:text-[#121212]">
-      {/* Navigation */}
+    <div className="min-h-screen bg-[#0A0A0B] text-[#EDEDED] font-sans selection:bg-white selection:text-black">
+      {/* 1. Cinematic Loading Screen */}
+      {isLoading && <LoadingScreen onComplete={() => setIsLoading(false)} />}
+
+      {/* 2. Custom Smooth Luxury Cursor */}
+      <CustomCursor />
+
+      {/* 3. Sticky Luxury Navigation Bar */}
       <Navbar
-        wallet={wallet}
-        onOpenWallet={() => setIsWalletModalOpen(true)}
-        onOpenSearch={() => setIsSearchModalOpen(true)}
+        cartCount={totalCartCount}
+        wishlistCount={wishlist.length}
+        onOpenCart={() => setIsCartOpen(true)}
+        onOpenWishlist={() => setIsWishlistOpen(true)}
+        onOpenSearch={() => setIsSearchOpen(true)}
+        onOpenAccount={() => setIsAccountOpen(true)}
         onNavigate={handleNavigate}
       />
 
-      {/* Main Content */}
-      <main className="flex-1">
-        {/* 1. Hero Section */}
+      {/* Main Page Sections */}
+      <main>
+        {/* Section 4: Full-Screen Hero (Automatic Outfit Transition + 3D Toggle) */}
         <HeroSection
-          onExploreClick={() => handleNavigate('explore')}
-          onArtistsClick={() => handleNavigate('artists')}
+          onExploreClick={() => handleNavigate('featured-collection')}
+          onQuickViewOutfit={handleQuickViewOutfit}
         />
 
-        {/* 2. Featured Artists Section */}
-        <FeaturedArtistsSection
-          artists={artists}
-          onSelectArtist={(artist) => setSelectedArtist(artist)}
+        {/* Section 5: Brand Manifesto Section ("WE BUILD ARMOR FOR EVERY WINTER") */}
+        <BrandManifestoSection />
+
+        {/* Section 6: Featured Collection — DROP 01 */}
+        <FeaturedCollectionSection
+          products={PRODUCTS}
+          wishlistIds={wishlistIds}
+          onToggleWishlist={handleToggleWishlist}
+          onSelectProduct={(product) => setSelectedProduct(product)}
+          onAddToCart={(product) => handleAddToCart(product)}
         />
 
-        {/* 3. Trending Collections Section */}
-        <TrendingCollectionsSection
-          collections={collections}
-          selectedCategory={selectedCategory}
-          onSelectCategory={handleSelectCollection}
-          onBrowseAll={handleBrowseAllCollections}
+        {/* Section 7: 3D Interactive Product Showcase */}
+        <Product3DShowcaseSection
+          featuredProduct={PRODUCTS[1]}
+          onAddToCart={handleAddToCart}
         />
 
-        {/* 4. Community Banner */}
-        <CommunityBanner onJoinClick={() => setIsJoinModalOpen(true)} />
+        {/* Section 8: Lookbook Gallery */}
+        <LookbookSection />
 
-        {/* 5. Trending Items ("Hot right now") */}
-        <TrendingItemsSection
-          artworks={artworks}
-          selectedCategory={selectedCategory}
-          onSelectCategory={(cat) => setSelectedCategory(cat)}
-          onToggleLike={handleToggleLike}
-          onSelectArtwork={(art) => setSelectedArtwork(art)}
-          onQuickBid={handleQuickBid}
+        {/* Section 9: Brand Story Section ("BEYOND ORDINARY STREETWEAR") */}
+        <BrandStorySection />
+
+        {/* Section 10: Craftsmanship Section (01 Materials, 02 Silhouettes, 03 Functional Design) */}
+        <CraftsmanshipSection />
+
+        {/* Section 11: New Arrivals Section (Autoplay Carousel) */}
+        <NewArrivalsSection
+          products={PRODUCTS}
+          wishlistIds={wishlistIds}
+          onToggleWishlist={handleToggleWishlist}
+          onSelectProduct={(product) => setSelectedProduct(product)}
+          onAddToCart={(product) => handleAddToCart(product)}
+        />
+
+        {/* Section 12: Interactive Brand Experience Section ("DEFINE YOUR OWN ARMOR") */}
+        <BrandExperienceSection
+          onExploreCollection={() => handleNavigate('featured-collection')}
+        />
+
+        {/* Section 13: Newsletter Section ("STAY UNBORDERED") */}
+        <NewsletterSection
+          onSubscribe={(email) => {
+            addToast('success', 'Subscription Confirmed', `${email} added to private dispatch.`);
+          }}
         />
       </main>
 
-      {/* Footer */}
-      <Footer
-        onSubscribe={handleNewsletterSubscribe}
-        onNavigate={handleNavigate}
-      />
+      {/* Section 14: Dark Luxury Footer */}
+      <Footer onNavigate={handleNavigate} />
 
-      {/* Modals */}
-      <ArtworkDetailModal
-        artwork={selectedArtwork}
-        wallet={wallet}
-        onClose={() => setSelectedArtwork(null)}
-        onToggleLike={(id) => handleToggleLike(id)}
-        onPlaceBid={handlePlaceBid}
-        onOpenWallet={() => {
-          setSelectedArtwork(null);
-          setIsWalletModalOpen(true);
+      {/* Drawers & Overlays */}
+      <CartDrawer
+        isOpen={isCartOpen}
+        onClose={() => setIsCartOpen(false)}
+        items={cartItems}
+        onUpdateQuantity={handleUpdateCartQuantity}
+        onRemoveItem={handleRemoveFromCart}
+        onCheckoutSuccess={() => {
+          setCartItems([]);
+          addToast('success', 'Order Confirmed', 'Confirmation dispatch sent to your client portal.');
         }}
       />
 
-      <ArtistDetailModal
-        artist={selectedArtist}
-        artworks={artworks}
-        onClose={() => setSelectedArtist(null)}
-        onSelectArtwork={(art) => setSelectedArtwork(art)}
-      />
-
-      <WalletModal
-        isOpen={isWalletModalOpen}
-        wallet={wallet}
-        onClose={() => setIsWalletModalOpen(false)}
-        onConnect={handleConnectWallet}
-        onDisconnect={handleDisconnectWallet}
+      <WishlistDrawer
+        isOpen={isWishlistOpen}
+        onClose={() => setIsWishlistOpen(false)}
+        wishlist={wishlist}
+        onRemove={(id) => setWishlist((prev) => prev.filter((p) => p.id !== id))}
+        onMoveToCart={(product) => handleAddToCart(product)}
+        onSelectProduct={(product) => setSelectedProduct(product)}
       />
 
       <SearchModal
-        isOpen={isSearchModalOpen}
-        artworks={artworks}
-        artists={artists}
-        onClose={() => setIsSearchModalOpen(false)}
-        onSelectArtwork={(art) => setSelectedArtwork(art)}
-        onSelectArtist={(artist) => setSelectedArtist(artist)}
+        isOpen={isSearchOpen}
+        onClose={() => setIsSearchOpen(false)}
+        products={PRODUCTS}
+        onSelectProduct={(product) => setSelectedProduct(product)}
       />
 
-      <CommunityJoinModal
-        isOpen={isJoinModalOpen}
-        onClose={() => setIsJoinModalOpen(false)}
-        onJoinSuccess={handleJoinSuccess}
+      <ProductQuickViewModal
+        product={selectedProduct}
+        onClose={() => setSelectedProduct(null)}
+        onAddToCart={(product, colorHex, colorName, size, qty) => {
+          handleAddToCart(product, colorHex, colorName, size, qty);
+          setSelectedProduct(null);
+        }}
+        isWishlisted={selectedProduct ? wishlistIds.includes(selectedProduct.id) : false}
+        onToggleWishlist={handleToggleWishlist}
+      />
+
+      <AccountModal
+        isOpen={isAccountOpen}
+        onClose={() => setIsAccountOpen(false)}
       />
 
       {/* Toast Feedback */}
